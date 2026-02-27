@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LED Panel Calculator | Industrial Pro</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #020617;
+            /* slate-950 */
+            color: #f8fafc;
+            /* slate-50 */
+        }
+
+        .glass-card {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(51, 65, 85, 0.5);
+        }
+
+        .panel-grid-container {
+            max-height: 80vh;
+            overflow: auto;
+            scrollbar-width: thin;
+            scrollbar-color: #475569 #0f172a;
+            scroll-behavior: smooth;
+        }
+
+        #boardPreview {
+            min-width: max-content;
+        }
+
+        .panel-block {
+            background-color: #1e293b;
+            border: 1px solid #334155;
+            transition: all 0.2s ease;
+        }
+
+        .panel-block:hover {
+            background-color: #334155;
+            z-index: 10;
+        }
+
+        /* Custom scrollbar for webkit */
+        .panel-grid-container::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        .panel-grid-container::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+
+        .panel-grid-container::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+
+        .panel-grid-container::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+
+        /* Print Styles */
+        @media print {
+            body {
+                background-color: white !important;
+                color: black !important;
+                padding: 0 !important;
+            }
+
+            /* Hide only interactive elements like buttons and notifications */
+            #calculateBtn,
+            #resetBtn,
+            #printBtn,
+            .bg-indigo-950\/30,
+            #emptyState {
+                display: none !important;
+            }
+
+            .max-w-6xl {
+                max-width: none !important;
+                width: 100% !important;
+            }
+
+            /* Stack sections vertically in print */
+            .grid {
+                display: block !important;
+            }
+
+            .lg\:col-span-4 {
+                width: 100% !important;
+                margin-bottom: 2rem !important;
+                border-bottom: 2px solid #eee !important;
+                padding-bottom: 2rem !important;
+            }
+
+            .lg\:col-span-8 {
+                width: 100% !important;
+                margin-top: 2rem !important;
+            }
+
+            .glass-card {
+                background: white !important;
+                border: 1px solid #ddd !important;
+                color: black !important;
+                box-shadow: none !important;
+                backdrop-filter: none !important;
+            }
+
+            .text-white {
+                color: black !important;
+            }
+
+            .text-slate-400 {
+                color: #666 !important;
+            }
+
+            input,
+            select {
+                border: 1px solid #ccc !important;
+                color: black !important;
+                background: white !important;
+            }
+
+            .panel-block {
+                border: 1px solid #000 !important;
+                background-color: #eee !important;
+                print-color-adjust: exact;
+                -webkit-print-color-adjust: exact;
+            }
+
+            .panel-grid-container {
+                max-height: none !important;
+                overflow: visible !important;
+                padding: 0 !important;
+            }
+
+            h1 {
+                color: black !important;
+                margin-bottom: 1rem !important;
+            }
+
+            .text-blue-500 {
+                color: #2563eb !important;
+            }
+
+            #resultsCard {
+                display: grid !important;
+                grid-template-columns: repeat(2, 1fr) !important;
+                gap: 1rem !important;
+                margin-bottom: 2rem !important;
+            }
+
+            #printSummary {
+                display: none !important;
+                /* Original inputs are now visible, so summary is redundant */
+            }
+        }
+    </style>
+</head>
+
+<body class="min-h-screen py-8 px-4 md:px-8">
+    <div class="max-w-6xl mx-auto">
+        <!-- Header -->
+        <header class="mb-10 text-center">
+            <h1 class="text-4xl font-bold tracking-tight text-white mb-2">
+                LED Panel <span class="text-blue-500">Calculator</span>
+            </h1>
+            <p class="text-slate-400">Professional LED Board Planning & Visualization Tool</p>
+        </header>
+
+        <!-- Print Only Summary -->
+        <div id="printSummary" class="hidden text-black mb-8 p-6 bg-slate-50 rounded-xl border border-slate-200">
+            <h2 class="text-xl font-bold border-bottom mb-4">Project Specifications</h2>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-6">
+                <div>
+                    <p class="text-xs uppercase text-slate-500 font-bold mb-1">Target Dimensions</p>
+                    <p id="printDim" class="text-lg font-medium">--</p>
+                </div>
+                <div>
+                    <p class="text-xs uppercase text-slate-500 font-bold mb-1">Panel Size</p>
+                    <p id="printPanel" class="text-lg font-medium">--</p>
+                </div>
+                <div>
+                    <p class="text-xs uppercase text-slate-500 font-bold mb-1">Price / Sq. Ft</p>
+                    <p id="printPrice" class="text-lg font-medium">--</p>
+                </div>
+                <div>
+                    <p class="text-xs uppercase text-slate-500 font-bold mb-1">Date</p>
+                    <p id="printDate" class="text-lg font-medium">--</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <!-- Input Section -->
+            <div class="lg:col-span-4 space-y-6">
+                <div class="glass-card p-6 rounded-2xl shadow-xl">
+                    <h2 class="text-xl font-semibold mb-6 flex items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 text-blue-500" viewBox="0 0 20 20"
+                            fill="currentColor">
+                            <path fill-rule="evenodd"
+                                d="M3 5a2 2 0 012-2h10a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V5zm2 0v10h10V5H5zm2 2h6v2H7V7zm6 4H7v2h6v-2z"
+                                clip-rule="evenodd" />
+                        </svg>
+                        Board Dimensions
+                    </h2>
+
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-400 mb-1">Width (Units)</label>
+                            <input type="number" id="boardWidthUnit" min="1" placeholder="e.g. 20"
+                                class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-400 mb-1">Height (Units)</label>
+                            <input type="number" id="boardHeightUnit" min="1" placeholder="e.g. 20"
+                                class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-400 mb-1">Panel Size</label>
+                            <select id="panelSizePreset"
+                                class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all">
+                                <option value="320x160">P10 / P6 (320mm × 160mm)</option>
+                                <option value="250x250">Indoor (250mm × 250mm)</option>
+                                <option value="custom">Custom Size</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-400 mb-1">Price per Sq. Ft
+                                (Optional)</label>
+                            <input type="number" id="pricePerSqFt" step="0.01" placeholder="e.g. 50"
+                                class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all">
+                        </div>
+
+                        <!-- Custom Fields -->
+                        <div id="customFields" class="hidden grid grid-cols-2 gap-4 animate-fade-in">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-400 mb-1">Width (mm)</label>
+                                <input type="number" id="customWidth" placeholder="mm"
+                                    class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-400 mb-1">Height (mm)</label>
+                                <input type="number" id="customHeight" placeholder="mm"
+                                    class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+
+                        <div class="pt-4 space-y-3">
+                            <button id="calculateBtn"
+                                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg shadow-lg shadow-blue-900/20 transition-all transform active:scale-[0.98]">
+                                Calculate Layout
+                            </button>
+                            <button id="resetBtn"
+                                class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium py-2 rounded-lg transition-all">
+                                Reset Fields
+                            </button>
+                            <button id="printBtn"
+                                class="hidden w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2 rounded-lg transition-all animate-fade-in flex items-center justify-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-2" fill="none"
+                                    viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                                </svg>
+                                Print Report
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Info Card -->
+                <div class="bg-indigo-950/30 border border-indigo-500/20 p-4 rounded-xl">
+                    <p class="text-xs text-indigo-300 flex items-start">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-2 mt-0.5" fill="none"
+                            viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        Horizontal panels equals the input Width. Vertical panels equals double the input Height. Final
+                        sizes are calculated based on these exact panel counts.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Results Section -->
+            <div class="lg:col-span-8 space-y-8">
+                <!-- Data Cards -->
+                <div id="resultsCard"
+                    class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 animate-fade-in">
+                    <div class="glass-card p-4 rounded-xl border-l-4 border-l-blue-500">
+                        <div class="text-slate-400 text-xs uppercase font-semibold mb-1">Horizontal</div>
+                        <div class="text-2xl font-bold" id="resHor">0</div>
+                        <div class="text-slate-500 text-[10px]">Panels</div>
+                    </div>
+                    <div class="glass-card p-4 rounded-xl border-l-4 border-l-purple-500">
+                        <div class="text-slate-400 text-xs uppercase font-semibold mb-1">Vertical</div>
+                        <div class="text-2xl font-bold" id="resVer">0</div>
+                        <div class="text-slate-500 text-[10px]">Panels</div>
+                    </div>
+                    <div class="glass-card p-4 rounded-xl border-l-4 border-l-emerald-500 bg-emerald-950/10">
+                        <div class="text-slate-400 text-xs uppercase font-semibold mb-1">Total Panels</div>
+                        <div class="text-2xl font-bold text-emerald-400" id="resTotal">0</div>
+                        <div class="text-slate-500 text-[10px]">Units Required</div>
+                    </div>
+                    <div class="glass-card p-4 rounded-xl border-l-4 border-l-amber-500">
+                        <div class="text-slate-400 text-xs uppercase font-semibold mb-1">Final Size</div>
+                        <div class="text-lg font-bold leading-tight text-amber-400" id="resSizeExact">--</div>
+                        <div class="text-slate-300 text-sm font-medium mt-1" id="resSizeStd">--</div>
+                    </div>
+                    <div class="glass-card p-4 rounded-xl border-l-4 border-l-cyan-500">
+                        <div class="text-slate-400 text-xs uppercase font-semibold mb-1">Square Feet</div>
+                        <div class="text-xl font-bold text-cyan-400" id="resSqFt">0</div>
+                        <div class="text-slate-500 text-[10px]">Total Area</div>
+                    </div>
+                    <div class="glass-card p-4 rounded-xl border-l-4 border-l-rose-500 bg-rose-950/10">
+                        <div class="text-slate-400 text-xs uppercase font-semibold mb-1">Cost Estimate</div>
+                        <div class="text-xl font-bold text-rose-400" id="resCost">--</div>
+                        <div class="text-slate-500 text-[10px]" id="resArea">Based on Sq. Ft</div>
+                    </div>
+                </div>
+
+                <!-- Preview Area -->
+                <div id="previewSection" class="hidden glass-card p-6 rounded-2xl shadow-2xl animate-fade-in"
+                    style="animation-delay: 0.1s;">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-lg font-semibold flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 text-blue-500"
+                                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                <line x1="3" y1="9" x2="21" y2="9"></line>
+                                <line x1="3" y1="15" x2="21" y2="15"></line>
+                                <line x1="9" y1="3" x2="9" y2="21"></line>
+                                <line x1="15" y1="3" x2="15" y2="21"></line>
+                            </svg>
+                            Board Layout Preview
+                        </h2>
+                    </div>
+
+                    <div class="panel-grid-container bg-black/40 rounded-lg p-4 flex justify-start items-start">
+                        <div id="boardPreview" class="grid gap-0 border border-slate-700 shadow-2xl">
+                            <!-- JS will inject panels here -->
+                        </div>
+                    </div>
+
+                    <div class="mt-4 text-center text-[10px] text-slate-500 italic">
+                        Visual representation of panel alignment. Each block represents one LED panel.
+                    </div>
+                </div>
+
+                <!-- Empty State -->
+                <div id="emptyState"
+                    class="h-full min-h-[400px] flex flex-col items-center justify-center text-slate-600 border-2 border-dashed border-slate-800 rounded-2xl">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mb-4 opacity-20" fill="none"
+                        viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                            d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                    </svg>
+                    <p class="text-lg font-medium">Enter dimensions to see results and preview</p>
+                    <p class="text-sm">Standard P10/P6 sizes or custom options supported</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripting -->
+    <script>
+        // Constants & DOM Elements
+        const MM_PER_FOOT = 304.8;
+
+        const boardWidthUnitInput = document.getElementById('boardWidthUnit');
+        const boardHeightUnitInput = document.getElementById('boardHeightUnit');
+        const panelSizeSelect = document.getElementById('panelSizePreset');
+        const customFields = document.getElementById('customFields');
+        const customWidthInput = document.getElementById('customWidth');
+        const customHeightInput = document.getElementById('customHeight');
+        const priceInput = document.getElementById('pricePerSqFt');
+
+        const calculateBtn = document.getElementById('calculateBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const printBtn = document.getElementById('printBtn');
+
+        const resultsCard = document.getElementById('resultsCard');
+        const previewSection = document.getElementById('previewSection');
+        const emptyState = document.getElementById('emptyState');
+
+        const resHor = document.getElementById('resHor');
+        const resVer = document.getElementById('resVer');
+        const resTotal = document.getElementById('resTotal');
+        const resSizeExact = document.getElementById('resSizeExact');
+        const resSizeStd = document.getElementById('resSizeStd');
+        const resSqFt = document.getElementById('resSqFt');
+        const resCost = document.getElementById('resCost');
+        const resArea = document.getElementById('resArea');
+        const boardPreview = document.getElementById('boardPreview');
+
+        // Toggle custom fields visibility
+        panelSizeSelect.addEventListener('change', (e) => {
+            if (e.target.value === 'custom') {
+                customFields.classList.remove('hidden');
+            } else {
+                customFields.classList.add('hidden');
+            }
+        });
+
+        // Main Calculation Function
+        function calculate() {
+            const widthUnits = parseFloat(boardWidthUnitInput.value) || 0;
+            const heightUnits = parseFloat(boardHeightUnitInput.value) || 0;
+
+            if (widthUnits <= 0 || heightUnits <= 0) {
+                alert('Please enter valid board dimensions.');
+                return;
+            }
+
+            let panelW, panelH;
+            const preset = panelSizeSelect.value;
+
+            if (preset === '320x160') {
+                panelW = 320; panelH = 160;
+            } else if (preset === '250x250') {
+                panelW = 250; panelH = 250;
+            } else {
+                panelW = parseFloat(customWidthInput.value);
+                panelH = parseFloat(customHeightInput.value);
+                if (!panelW || !panelH || panelW <= 0 || panelH <= 0) {
+                    alert('Please enter valid custom panel dimensions.');
+                    return;
+                }
+            }
+
+            // Calculations
+            // Horizontal Panels = Input Width
+            const horPanels = widthUnits;
+            // Vertical Panels = Input Height * 2
+            const verPanels = heightUnits * 2;
+            const totalPanels = horPanels * verPanels;
+
+            // Actual Final Size in mm then to Ft + Inches
+            const actualWidthMM = horPanels * panelW;
+            const actualHeightMM = verPanels * panelH;
+
+            // Square Footage & Cost
+            const totalAreaSqFt = (actualWidthMM / MM_PER_FOOT) * (actualHeightMM / MM_PER_FOOT);
+            const price = parseFloat(priceInput.value) || 0;
+            const totalCost = totalAreaSqFt * price;
+
+            // Display Results
+            resHor.textContent = horPanels;
+            resVer.textContent = verPanels;
+            resTotal.textContent = totalPanels;
+            const wFtExact = actualWidthMM / MM_PER_FOOT;
+            const hFtExact = actualHeightMM / MM_PER_FOOT;
+            resSizeExact.textContent = `${wFtExact.toFixed(4)}' × ${hFtExact.toFixed(4)}'`;
+            resSizeStd.textContent = `${formatToFtIn(actualWidthMM)} × ${formatToFtIn(actualHeightMM)}`;
+            resSqFt.textContent = totalAreaSqFt.toFixed(2);
+            resArea.textContent = `Based on Sq. Ft`;
+            resCost.textContent = price > 0 ? `₹${totalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '--';
+
+            // Populate Print Summary
+            document.getElementById('printDim').textContent = `${widthUnits} × ${heightUnits} Units`;
+            document.getElementById('printPanel').textContent = preset === 'custom' ? `${panelW}mm × ${panelH}mm (Custom)` : panelSizeSelect.options[panelSizeSelect.selectedIndex].text;
+            document.getElementById('printPrice').textContent = price > 0 ? `₹${price}/sqft` : 'Not specified';
+            document.getElementById('printDate').textContent = new Date().toLocaleDateString();
+
+            // UI Transitions
+            emptyState.classList.add('hidden');
+            resultsCard.classList.remove('hidden');
+            previewSection.classList.remove('hidden');
+            printBtn.classList.remove('hidden');
+
+            renderPreview(horPanels, verPanels, panelW, panelH);
+        }
+
+        // Helper: Convert MM to Feet and Inches string
+        function formatToFtIn(mm) {
+            const totalInches = mm / 25.4;
+            const feet = Math.floor(totalInches / 12);
+            const inches = Math.round(totalInches % 12);
+
+            if (feet === 0) return `${inches}"`;
+            if (inches === 0) return `${feet}'`;
+            return `${feet}' ${inches}"`;
+        }
+
+        // Render the Grid Preview
+        function renderPreview(cols, rows, pW, pH) {
+            boardPreview.innerHTML = '';
+
+            // Use actual counts
+            const displayCols = cols;
+            const displayRows = rows;
+
+            // Set grid styles
+            const aspectRatio = pW / pH;
+            let cellSize = 40;
+            if (displayCols > 15 || displayRows > 15) cellSize = 25;
+            if (displayCols > 25 || displayRows > 25) cellSize = 15;
+
+            // Updated grid template to include header row and column
+            // 1st column is for row numbers, 1st row is for col numbers
+            const headerSize = "24px";
+            boardPreview.style.gridTemplateColumns = `${headerSize} repeat(${displayCols}, ${cellSize * aspectRatio}px)`;
+            boardPreview.style.gridTemplateRows = `${headerSize} repeat(${displayRows}, ${cellSize}px)`;
+
+            // 1. Add Top-Left Empty Corner
+            const corner = document.createElement('div');
+            boardPreview.appendChild(corner);
+
+            // 2. Add Column Headers (Numbers)
+            for (let c = 1; c <= displayCols; c++) {
+                const header = document.createElement('div');
+                header.className = 'text-[10px] text-slate-500 flex items-center justify-center font-mono';
+                header.textContent = c;
+                boardPreview.appendChild(header);
+            }
+
+            // 3. Add Rows with Row Header
+            for (let r = 1; r <= displayRows; r++) {
+                // Row Header (Number)
+                const rowHeader = document.createElement('div');
+                rowHeader.className = 'text-[10px] text-slate-500 flex items-center justify-center font-mono pr-1';
+                rowHeader.textContent = r;
+                boardPreview.appendChild(rowHeader);
+
+                // Row Panels
+                for (let c = 1; c <= displayCols; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'panel-block';
+                    boardPreview.appendChild(cell);
+                }
+            }
+        }
+
+        // Reset functionality
+        function reset() {
+            boardWidthUnitInput.value = '';
+            boardHeightUnitInput.value = '';
+            panelSizeSelect.value = '320x160';
+            customFields.classList.add('hidden');
+            customWidthInput.value = '';
+            customHeightInput.value = '';
+            priceInput.value = '';
+
+            resultsCard.classList.add('hidden');
+            previewSection.classList.add('hidden');
+            printBtn.classList.add('hidden');
+            emptyState.classList.remove('hidden');
+
+            boardPreview.innerHTML = '';
+        }
+
+        // Listeners
+        calculateBtn.addEventListener('click', calculate);
+        resetBtn.addEventListener('click', reset);
+        printBtn.addEventListener('click', () => window.print());
+
+        // Allow 'Enter' key to trigger calculation
+        [boardWidthUnitInput, boardHeightUnitInput, customWidthInput, customHeightInput].forEach(el => {
+            el.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') calculate();
+            });
+        });
+    </script>
+</body>
+
+</html>
